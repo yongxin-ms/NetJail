@@ -1,0 +1,27 @@
+#pragma code_page(65001)
+#include <windows.h>
+#include "resource.h"
+IDI_APP ICON "app.ico"
+1 RT_MANIFEST "app.manifest"
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION 0,1,0,0
+PRODUCTVERSION 0,1,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "080404b0"
+    BEGIN
+      VALUE "FileDescription", L"离线文件夹"
+      VALUE "ProductName", L"FolderOffline"
+      VALUE "FileVersion", L"0.1.0"
+      VALUE "ProductVersion", L"0.1.0"
+      VALUE "OriginalFilename", L"FolderOffline.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0804, 1200
+  END
+END

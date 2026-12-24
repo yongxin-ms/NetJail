@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.20)
+project(FolderOffline CXX RC)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+add_compile_definitions(UNICODE _UNICODE NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00 NTDDI_VERSION=0x0A000006)
+if(MSVC)
+  add_compile_options(/utf-8 /W4 /permissive-)
+else()
+  add_compile_options(-Wall -Wextra -municode)
+  add_link_options(-municode -static)
+endif()
+set(LIBS ole32 oleaut32 uuid shell32 advapi32 user32 gdi32 comctl32 uxtheme)
+
+add_executable(FolderOffline WIN32 src/main.cpp src/core.cpp src/firewall.cpp src/app.rc)
+target_link_libraries(FolderOffline PRIVATE ${LIBS})
+
+# 测试：用假防火墙，不需要管理员，也不会改系统设置
+add_executable(core_tests tests/core_tests.cpp src/core.cpp)
+target_link_libraries(core_tests PRIVATE ${LIBS})
+if(MSVC)
+  target_link_options(FolderOffline PRIVATE /MANIFEST:NO)
+endif()
