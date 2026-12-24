@@ -2,6 +2,12 @@
 
 **Keep the apps in a folder offline.** [中文](README.md)
 
+
+
+![MainWnd-en](./res/MainWnd-en.png)
+
+
+
 One window lists the app folders you want to control. Jail a folder to cut it off from the network, and release it when you need to.
 No background process, no tray icon. NetJail itself never goes online and collects no data.
 
