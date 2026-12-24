@@ -1,5 +1,7 @@
 # 网络小黑屋（NetJail）
 
+![MainWnd](./res/MainWnd.png)
+
 **让指定文件夹里的软件不能联网。** [English](README.en.md)
 
 一个窗口，列出你想管住的软件文件夹，一键关进小黑屋，需要时再放出来。
