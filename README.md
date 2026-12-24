@@ -14,7 +14,7 @@
 ## 下载
 到 [Releases](https://github.com/yongxin-ms/NetJail/releases) 下载 `NetJail.exe`，不用安装，双击运行。支持 64 位 Windows 10 / 11。
 
-程序还没有代码签名，Windows 可能提示“已保护你的电脑”。请只从上面的地址下载。
+程序还没有代码签名，第一次运行时 Windows 会弹出蓝色的“已保护你的电脑”。确认是从上面的地址下载的，就点 **更多信息 → 仍要运行**，之后一般不会再提示。
 
 exe 由 GitHub Actions 直接从本仓库的源码编译。想核对的话，可以用 [GitHub CLI](https://cli.github.com/) 验证来源：
 

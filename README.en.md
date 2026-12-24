@@ -14,7 +14,7 @@ No background process, no tray icon. NetJail itself never goes online and collec
 ## Download
 Get `NetJail.exe` from [Releases](https://github.com/yongxin-ms/NetJail/releases) and run it. There is nothing to install. It needs 64-bit Windows 10 or 11.
 
-The program isn't code-signed yet, so Windows may show "Windows protected your PC". Download it only from the link above.
+The program isn't code-signed yet, so Windows shows a blue "Windows protected your PC" window the first time you run it. If you downloaded it from the link above, click **More info → Run anyway**. Windows usually won't ask again.
 
 GitHub Actions builds the exe directly from the source in this repository. To check where your copy came from, use the [GitHub CLI](https://cli.github.com/):
 
