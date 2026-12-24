@@ -1,6 +1,7 @@
-// 离线文件夹：一个窗口，逐个文件夹断网或恢复联网。
+// 网络小黑屋（NetJail）：一个窗口，逐个文件夹断网或恢复联网。
 #include "core.h"
 #include "resource.h"
+#include "text.h"
 
 #include <commctrl.h>
 #include <shellapi.h>
@@ -11,16 +12,15 @@
 #include <algorithm>
 #include <thread>
 
-#ifdef FO_FAKE_FIREWALL
+#ifdef NJ_FAKE_FIREWALL
 	#include "../tests/fake_firewall.h"
 #endif
 
-using namespace fo;
+using namespace nj;
 
 namespace {
 
-constexpr wchar_t kTitle[] = L"离线文件夹";
-constexpr wchar_t kClass[] = L"FolderOfflineWindow";
+constexpr wchar_t kClass[] = L"NetJailWindow";
 enum : int { IDC_LIST = 100, IDC_ADD, IDC_REMOVE, IDM_BLOCK, IDM_UNBLOCK, IDM_OPEN };
 enum : UINT { WM_JOB_DONE = WM_APP + 1, WM_JOB_PROGRESS };
 enum class JobType { Refresh, Block, Unblock, Remove };
@@ -54,12 +54,16 @@ COLORREF g_statusColor;
 bool blocked() {
 	return g_busy && !g_refreshing;
 }
+const wchar_t* appName() {
+	return tr(L"网络小黑屋", L"NetJail");
+}
+
 int px(int v) {
 	return MulDiv(v, static_cast<int>(g_dpi), 96);
 }
 
 std::unique_ptr<Firewall> openFirewall(HRESULT& hr) {
-#ifdef FO_FAKE_FIREWALL
+#ifdef NJ_FAKE_FIREWALL
 	struct Shared : Firewall {
 		static FakeFirewall& f() {
 			static FakeFirewall x;
@@ -94,17 +98,17 @@ std::wstring errorText(HRESULT hr) {
 		reinterpret_cast<LPWSTR>(&s),
 		0,
 		nullptr);
-	std::wstring t = s ? s : L"未知错误\n";
+	std::wstring t = s ? s : tr(L"未知错误\n", L"Unknown error\n");
 	LocalFree(s);
 	wchar_t code[32];
-	swprintf(code, 32, L"（0x%08lX）", static_cast<unsigned long>(hr));
+	swprintf(code, 32, L" (0x%08lX)", static_cast<unsigned long>(hr));
 	while (!t.empty() && (t.back() == L'\n' || t.back() == L'\r'))
 		t.pop_back();
 	return t + code;
 }
 
 void message(const std::wstring& text, UINT icon = MB_ICONINFORMATION) {
-	MessageBoxW(g_wnd, text.c_str(), kTitle, MB_OK | icon);
+	MessageBoxW(g_wnd, text.c_str(), appName(), MB_OK | icon);
 }
 
 void setStatus(const std::wstring& t, COLORREF c = GetSysColor(COLOR_GRAYTEXT)) {
@@ -127,23 +131,23 @@ std::wstring stateText(const FolderStatus& s) {
 	std::wstring t;
 	switch (s.state) {
 	case State::Online:
-		t = L"可以联网";
+		t = tr(L"可以联网", L"Online");
 		break;
 	case State::Offline:
-		t = L"已断网，共 " + std::to_wstring(s.programs) + L" 个程序";
+		t = tr(L"已断网，共 ", L"Offline, ") + countText(s.programs, L" 个程序", L" program", L" programs");
 		break;
 	case State::Partial:
-		t = std::to_wstring(s.unblocked) + L" 个程序还能联网";
+		t = countText(s.unblocked, L" 个程序还能联网", L" program is still online", L" programs are still online");
 		break;
 	case State::NoPrograms:
-		t = L"没有找到程序";
+		t = tr(L"没有找到程序", L"No programs found");
 		break;
 	case State::Missing:
-		t = L"文件夹不存在";
+		t = tr(L"文件夹不存在", L"Folder not found");
 		break;
 	}
 	if (s.incomplete)
-		t += L"（部分子文件夹读不了）";
+		t += tr(L"（部分子文件夹读不了）", L" (some subfolders unreadable)");
 	return t;
 }
 
@@ -166,15 +170,15 @@ const wchar_t* actionText(const FolderStatus& s, JobType& type) {
 	type = JobType::Unblock;
 	if (s.state == State::Online) {
 		type = JobType::Block;
-		return L"断网";
+		return tr(L"关进小黑屋", L"Jail");
 	}
 	if (s.state == State::Partial) {
 		type = JobType::Block;
-		return L"重新断网";
+		return tr(L"全部关进去", L"Jail the rest");
 	}
 	if (s.state == State::Offline)
-		return L"恢复联网";
-	return s.rules ? L"清除规则" : nullptr;
+		return tr(L"放出来", L"Release");
+	return s.rules ? tr(L"清除规则", L"Clear rules") : nullptr;
 }
 
 void fillList() {
@@ -212,9 +216,9 @@ void startJob(JobType type, const std::wstring& folder = L"") {
 	updateControls();
 	InvalidateRect(g_list, nullptr, FALSE);
 	if (!g_refreshing)
-		setStatus(L"正在处理…");
+		setStatus(tr(L"正在处理…", L"Working…"));
 	else if (g_rows.empty())
-		setStatus(L"正在检查…");
+		setStatus(tr(L"正在检查…", L"Checking…"));
 	std::thread([type, folder, folders = g_folders, wnd = g_wnd]() mutable {
 		auto res = std::make_unique<JobResult>();
 		res->type = type;
@@ -294,13 +298,16 @@ void finishJob(std::unique_ptr<JobResult> r) {
 			return;
 	}
 	if (FAILED(r->error))
-		setStatus(L"无法读取 Windows 防火墙：" + errorText(r->error), RGB(196, 43, 28));
+		setStatus(
+			tr(L"无法读取 Windows 防火墙：", L"Can't read Windows Firewall: ") + errorText(r->error), RGB(196, 43, 28));
 	else if (!r->warning.empty())
 		setStatus(r->warning, RGB(196, 43, 28));
 	else if (g_rows.empty())
-		setStatus(L"点“添加文件夹”，或把软件所在的文件夹拖进来。");
+		setStatus(
+			tr(L"点“添加文件夹”，或把软件所在的文件夹拖进来。", L"Click “Add folder”, or drag an app's folder here."));
 	else
-		setStatus(L"更新软件前先恢复联网，更新完再断网。");
+		setStatus(
+			tr(L"更新软件前先放出来，更新完再关进去。", L"Release an app before updating it, then jail it again."));
 	if (g_closeWhenDone) {
 		DestroyWindow(g_wnd);
 		return;
@@ -309,15 +316,22 @@ void finishJob(std::unique_ptr<JobResult> r) {
 	// 刷新失败只在底部提示：弹窗关闭会再次触发刷新，变成弹个不停
 	if (FAILED(r->error)) {
 		if (r->type != JobType::Refresh)
-			message(L"无法读取 Windows 防火墙：\n" + errorText(r->error), MB_ICONERROR);
+			message(tr(L"无法读取 Windows 防火墙：\n", L"Can't read Windows Firewall:\n") + errorText(r->error),
+				MB_ICONERROR);
 	} else if (r->applied.failed)
-		message(L"有 " + std::to_wstring(r->applied.failed) + L" 项没有完成，列表里显示的是当前的实际状态。\n\n" +
+		message(tr(L"有 ", L"") +
+					countText(r->applied.failed,
+						L" 项没有完成，列表里显示的是当前的实际状态。\n\n",
+						L" change failed. The list shows the actual state.\n\n",
+						L" changes failed. The list shows the actual state.\n\n") +
 					errorText(r->applied.firstError),
 			MB_ICONWARNING);
 	else if (!r->listSaved)
-		message(L"无法保存文件夹列表。", MB_ICONWARNING);
+		message(tr(L"无法保存文件夹列表。", L"The folder list can't be saved."), MB_ICONWARNING);
 	else if (r->type == JobType::Block && r->applied.incomplete)
-		message(L"有些子文件夹读不了，里面的程序可能没有断网。", MB_ICONWARNING);
+		message(tr(L"有些子文件夹读不了，里面的程序可能没有断网。",
+					L"Some subfolders can't be read. Programs in them may still be online."),
+			MB_ICONWARNING);
 }
 
 void addFolders(const std::vector<std::wstring>& inputs) {
@@ -341,7 +355,7 @@ void addFolders(const std::vector<std::wstring>& inputs) {
 			g_folders = next;
 			startJob(JobType::Refresh);
 		} else {
-			errors += L"\n\n无法保存文件夹列表。";
+			errors += tr(L"\n\n无法保存文件夹列表。", L"\n\nThe folder list can't be saved.");
 		}
 	}
 	if (!errors.empty())
@@ -355,7 +369,7 @@ void pickFolder() {
 	FILEOPENDIALOGOPTIONS o = 0;
 	dlg->GetOptions(&o);
 	dlg->SetOptions(o | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_ALLOWMULTISELECT);
-	dlg->SetTitle(L"选择要断网的软件文件夹");
+	dlg->SetTitle(tr(L"选择要关进小黑屋的软件文件夹", L"Choose the app folders to jail"));
 	std::vector<std::wstring> paths;
 	IShellItemArray* items = nullptr;
 	if (SUCCEEDED(dlg->Show(g_wnd)) && SUCCEEDED(dlg->GetResults(&items))) {
@@ -384,8 +398,10 @@ void removeSelected() {
 		return;
 	std::wstring folder = s->folder;
 	if (s->rules && MessageBoxW(g_wnd,
-						(folder + L"\n\n从列表移除后，这个文件夹会恢复联网。要移除吗？").c_str(),
-						kTitle,
+						(folder + tr(L"\n\n从列表移除后，这个文件夹里的软件会恢复联网。要移除吗？",
+									  L"\n\nRemoving it from the list lets its programs go online again. Remove it?"))
+							.c_str(),
+						appName(),
 						MB_OKCANCEL | MB_ICONQUESTION) != IDOK)
 		return;
 	startJob(JobType::Remove, folder);
@@ -412,11 +428,12 @@ void contextMenu(POINT pt) {
 	std::wstring folder = s->folder;
 	HMENU m = CreatePopupMenu();
 	bool canBlock = s->state == State::Online || s->state == State::Partial;
-	AppendMenuW(m, MF_STRING | (canBlock ? 0 : MF_GRAYED), IDM_BLOCK, L"断网");
-	AppendMenuW(m, MF_STRING | (s->rules ? 0 : MF_GRAYED), IDM_UNBLOCK, L"恢复联网");
+	AppendMenuW(m, MF_STRING | (canBlock ? 0 : MF_GRAYED), IDM_BLOCK, tr(L"关进小黑屋", L"Jail"));
+	AppendMenuW(m, MF_STRING | (s->rules ? 0 : MF_GRAYED), IDM_UNBLOCK, tr(L"放出来", L"Release"));
 	AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-	AppendMenuW(m, MF_STRING | (s->state == State::Missing ? MF_GRAYED : 0), IDM_OPEN, L"打开文件夹");
-	AppendMenuW(m, MF_STRING, IDC_REMOVE, L"从列表移除");
+	AppendMenuW(
+		m, MF_STRING | (s->state == State::Missing ? MF_GRAYED : 0), IDM_OPEN, tr(L"打开文件夹", L"Open folder"));
+	AppendMenuW(m, MF_STRING, IDC_REMOVE, tr(L"从列表移除", L"Remove from list"));
 	int cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, g_wnd, nullptr);
 	DestroyMenu(m);
 	if (cmd == IDM_BLOCK)
@@ -525,12 +542,12 @@ void createControls(HINSTANCE inst) {
 	};
 	g_list = make(WS_EX_CLIENTEDGE,
 		WC_LISTVIEWW,
-		L"文件夹列表",
+		tr(L"文件夹列表", L"Folder list"),
 		WS_TABSTOP | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER,
 		IDC_LIST);
 	ListView_SetExtendedListViewStyle(g_list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
 	SetWindowTheme(g_list, L"Explorer", nullptr);
-	const wchar_t* cols[] = {L"文件夹", L"状态", L"操作"};
+	const wchar_t* cols[] = {tr(L"文件夹", L"Folder"), tr(L"状态", L"Status"), tr(L"操作", L"Action")};
 	for (int i = 0; i < 3; ++i) {
 		LVCOLUMNW c{};
 		c.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
@@ -539,8 +556,8 @@ void createControls(HINSTANCE inst) {
 		c.iSubItem = i;
 		ListView_InsertColumn(g_list, i, &c);
 	}
-	g_add = make(0, L"BUTTON", L"添加文件夹…", WS_TABSTOP | BS_PUSHBUTTON, IDC_ADD);
-	g_remove = make(0, L"BUTTON", L"从列表移除", WS_TABSTOP | BS_PUSHBUTTON, IDC_REMOVE);
+	g_add = make(0, L"BUTTON", tr(L"添加文件夹…", L"Add folder…"), WS_TABSTOP | BS_PUSHBUTTON, IDC_ADD);
+	g_remove = make(0, L"BUTTON", tr(L"从列表移除", L"Remove from list"), WS_TABSTOP | BS_PUSHBUTTON, IDC_REMOVE);
 	g_status = make(0, L"STATIC", L"", SS_LEFT | SS_CENTERIMAGE | SS_ENDELLIPSIS, 0);
 	// 本程序以管理员身份运行，默认收不到资源管理器拖来的文件，要单独放行
 	DragAcceptFiles(g_wnd, TRUE);
@@ -637,7 +654,8 @@ LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 		return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_BTNFACE));
 	case WM_JOB_PROGRESS:
 		if (blocked())
-			setStatus(L"正在处理 " + std::to_wstring(wp) + L" / " + std::to_wstring(static_cast<size_t>(lp)));
+			setStatus(tr(L"正在处理 ", L"Working ") + std::to_wstring(wp) + L" / " +
+					  std::to_wstring(static_cast<size_t>(lp)));
 		return 0;
 	case WM_JOB_DONE:
 		finishJob(std::unique_ptr<JobResult>(reinterpret_cast<JobResult*>(lp)));
@@ -645,7 +663,7 @@ LRESULT CALLBACK wndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 	case WM_CLOSE:
 		if (g_busy) {
 			g_closeWhenDone = true;
-			setStatus(L"处理完就关闭…");
+			setStatus(tr(L"处理完就关闭…", L"Closing when done…"));
 			return 0;
 		}
 		DestroyWindow(h);
@@ -677,7 +695,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int show) {
 			CoUninitialize();
 		return r;
 	}
-	HANDLE once = CreateMutexW(nullptr, FALSE, L"Global\\FolderOffline.SingleInstance");
+	HANDLE once = CreateMutexW(nullptr, FALSE, L"Global\\NetJail.SingleInstance");
 	if (GetLastError() == ERROR_ALREADY_EXISTS) {
 		if (HWND w = FindWindowW(kClass, nullptr)) {
 			ShowWindow(w, SW_RESTORE);
@@ -699,7 +717,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR cmd, int show) {
 	RegisterClassExW(&wc);
 	HWND w = CreateWindowExW(0,
 		kClass,
-		kTitle,
+		tr(L"网络小黑屋 - 让文件夹里的软件不能联网", L"NetJail - keep the apps in a folder offline"),
 		WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
 		CW_USEDEFAULT,
 		CW_USEDEFAULT,

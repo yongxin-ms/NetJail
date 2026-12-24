@@ -1,14 +1,15 @@
 #include "core.h"
+#include "text.h"
 
 #include <shlobj.h>
 #include <algorithm>
 #include <cwchar>
 #include <set>
 
-namespace fo {
+namespace nj {
 namespace {
 
-constexpr wchar_t kRegKey[] = L"Software\\FolderOffline";
+constexpr wchar_t kRegKey[] = L"Software\\NetJail";
 constexpr wchar_t kRegValue[] = L"Folders";
 
 struct PathLess {
@@ -50,8 +51,10 @@ std::wstring leafOf(const std::wstring& p) {
 }
 
 std::wstring protectedReason(const std::wstring& p) {
-	const std::wstring tooBroad = L"这个文件夹范围太大，会影响很多不相关的程序。请选择具体软件的文件夹。";
-	const std::wstring system = L"这是 Windows 自己的文件夹，断网可能影响系统更新和安全防护。";
+	const std::wstring tooBroad = tr(L"这个文件夹范围太大，会影响很多不相关的程序。请选择具体软件的文件夹。",
+		L"This folder is too broad and would affect many unrelated programs. Choose the folder of a specific app.");
+	const std::wstring system = tr(L"这是 Windows 自己的文件夹，断网可能影响系统更新和安全防护。",
+		L"This folder belongs to Windows. Blocking it could break updates and security.");
 	if (p.size() <= 3)
 		return tooBroad;
 
@@ -70,7 +73,8 @@ std::wstring protectedReason(const std::wstring& p) {
 		if (samePath(p, r) || samePath(p, r + L"\\Common Files"))
 			return tooBroad;
 		if (isInside(p, r + L"\\WindowsApps"))
-			return L"暂不支持微软商店安装的应用。";
+			return tr(
+				L"暂不支持微软商店安装的应用。", L"Apps installed from the Microsoft Store are not supported yet.");
 		if (isInside(p, r + L"\\Windows Defender") || isInside(p, r + L"\\Windows Defender Advanced Threat Protection"))
 			return system;
 	}
@@ -107,7 +111,7 @@ bool isInside(const std::wstring& child, const std::wstring& parent) {
 
 std::wstring ruleName(const std::wstring& folder, const std::wstring& program, bool inbound) {
 	(void)folder; // 列表里的目录互不包含，所以程序路径加方向就是唯一的
-	return std::wstring(L"离线文件夹 ") + (inbound ? L"[入站] " : L"[出站] ") + program;
+	return std::wstring(L"NetJail ") + (inbound ? L"[In] " : L"[Out] ") + program;
 }
 
 std::wstring checkFolder(const std::wstring& input, const std::vector<std::wstring>& existing, std::wstring& resolved) {
@@ -119,23 +123,23 @@ std::wstring checkFolder(const std::wstring& input, const std::vector<std::wstri
 		FILE_FLAG_BACKUP_SEMANTICS,
 		nullptr);
 	if (h == INVALID_HANDLE_VALUE)
-		return L"打不开这个文件夹。";
+		return tr(L"打不开这个文件夹。", L"This folder can't be opened.");
 	std::wstring buf(32768, L'\0');
 	DWORD n = GetFinalPathNameByHandleW(h, &buf[0], static_cast<DWORD>(buf.size()), FILE_NAME_NORMALIZED);
 	CloseHandle(h);
 	if (n == 0 || n >= buf.size())
-		return L"无法确定这个文件夹的真实路径。";
+		return tr(L"无法确定这个文件夹的真实路径。", L"The real path of this folder can't be determined.");
 	buf.resize(n);
 	if (buf.compare(0, 8, L"\\\\?\\UNC\\") == 0)
-		return L"暂不支持网络共享里的文件夹。";
+		return tr(L"暂不支持网络共享里的文件夹。", L"Folders on network shares are not supported yet.");
 	if (buf.compare(0, 4, L"\\\\?\\") == 0)
 		buf.erase(0, 4);
 	if (buf.size() < 3 || buf[1] != L':')
-		return L"只支持本机磁盘上的文件夹。";
+		return tr(L"只支持本机磁盘上的文件夹。", L"Only folders on local disks are supported.");
 	while (buf.size() > 3 && buf.back() == L'\\')
 		buf.pop_back();
 	if (!isDirectory(buf))
-		return L"请选择文件夹，而不是文件。";
+		return tr(L"请选择文件夹，而不是文件。", L"Choose a folder, not a file.");
 	resolved = buf;
 
 	std::wstring why = protectedReason(buf);
@@ -143,11 +147,14 @@ std::wstring checkFolder(const std::wstring& input, const std::vector<std::wstri
 		return why;
 	for (const auto& e : existing) {
 		if (samePath(buf, e))
-			return L"这个文件夹已经在列表里了。";
+			return tr(L"这个文件夹已经在列表里了。", L"This folder is already in the list.");
 		if (isInside(buf, e))
-			return L"它已经包含在列表里的这个文件夹中：\n" + e;
+			return tr(L"它已经包含在列表里的这个文件夹中：\n", L"It is already covered by this folder in the list:\n") +
+				   e;
 		if (isInside(e, buf))
-			return L"它里面的这个文件夹已经在列表里，请先移除：\n" + e;
+			return tr(L"它里面的这个文件夹已经在列表里，请先移除：\n",
+					   L"It contains this folder, which is already in the list. Remove that one first:\n") +
+				   e;
 	}
 	return L"";
 }
@@ -350,4 +357,4 @@ void deleteSettings() {
 	RegDeleteTreeW(HKEY_LOCAL_MACHINE, kRegKey);
 }
 
-} // namespace fo
+} // namespace nj

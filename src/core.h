@@ -6,9 +6,9 @@
 #include <string>
 #include <vector>
 
-namespace fo {
+namespace nj {
 
-constexpr wchar_t kGroup[] = L"FolderOffline"; // 所有规则都在这个分组里
+constexpr wchar_t kGroup[] = L"NetJail"; // 所有规则都在这个分组里
 
 struct Rule {
 	std::wstring name;
@@ -70,4 +70,4 @@ std::vector<std::wstring> loadFolders();
 bool saveFolders(const std::vector<std::wstring>& folders);
 void deleteSettings();
 
-} // namespace fo
+} // namespace nj

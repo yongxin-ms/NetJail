@@ -1,7 +1,7 @@
 #include "fake_firewall.h"
 #include <cstdio>
 #include <string>
-using namespace fo;
+using namespace nj;
 static int bad = 0;
 #define CHECK(x) do { if (!(x)) { ++bad; printf("FAIL line %d: %s\n", __LINE__, #x); } } while (0)
 static void touch(const std::wstring& p) {

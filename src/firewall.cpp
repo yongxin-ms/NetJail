@@ -1,10 +1,11 @@
 // Windows 防火墙的公开 COM 接口（INetFwPolicy2）。
 #include "core.h"
+#include "text.h"
 
 #include <netfw.h>
 #include <oleauto.h>
 
-namespace fo {
+namespace nj {
 namespace {
 
 template <class T>
@@ -164,11 +165,13 @@ public:
 			for (NET_FW_PROFILE_TYPE2 p : {NET_FW_PROFILE2_DOMAIN, NET_FW_PROFILE2_PRIVATE, NET_FW_PROFILE2_PUBLIC}) {
 				VARIANT_BOOL on = VARIANT_TRUE;
 				if ((active & p) && SUCCEEDED(policy_->get_FirewallEnabled(p, &on)) && on == VARIANT_FALSE)
-					return L"Windows 防火墙没有开启，断网不会生效。";
+					return tr(L"Windows 防火墙没有开启，断网不会生效。",
+						L"Windows Firewall is off, so blocking has no effect.");
 			}
 		NET_FW_MODIFY_STATE m = NET_FW_MODIFY_STATE_OK;
 		if (SUCCEEDED(policy_->get_LocalPolicyModifyState(&m)) && m == NET_FW_MODIFY_STATE_GP_OVERRIDE)
-			return L"这台电脑的防火墙由组织策略管理，断网可能不会生效。";
+			return tr(L"这台电脑的防火墙由组织策略管理，断网可能不会生效。",
+				L"Your organization manages this PC's firewall, so blocking may have no effect.");
 		return L"";
 	}
 
@@ -187,4 +190,4 @@ std::unique_ptr<Firewall> openWindowsFirewall(HRESULT& hr) {
 	return fw;
 }
 
-} // namespace fo
+} // namespace nj
