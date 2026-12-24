@@ -1,0 +1,80 @@
+# 每次推送和 PR：编译并跑测试。
+# 推送 v0.2.0 这样的标签：另外生成一个 Release 草稿，检查后手动发布。
+name: Build
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure
+        run: cmake -S . -B Build -A x64
+
+      - name: Build
+        run: cmake --build Build --config Release
+
+      - name: Test
+        run: Build\Release\core_tests.exe
+
+      # 标签和 src/app.rc 里的版本号对不上就停，免得发错版本
+      - name: Check version
+        if: github.ref_type == 'tag'
+        run: |
+          $version = (Get-Item Build\Release\NetJail.exe).VersionInfo.ProductVersion.Trim()
+          if ("v$version" -ne $env:GITHUB_REF_NAME) {
+            Write-Error "Tag is $env:GITHUB_REF_NAME but NetJail.exe is version $version"
+            exit 1
+          }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: NetJail
+          path: Build/Release/NetJail.exe
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # 创建 Release
+      id-token: write      # 下面两项用于生成来源证明
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: NetJail
+          path: dist
+
+      - name: Checksum
+        run: cd dist && sha256sum NetJail.exe | tee SHA256SUMS.txt
+
+      # 证明这个 exe 是由本仓库的这次提交编译出来的
+      - uses: actions/attest@v4
+        with:
+          subject-path: dist/NetJail.exe
+
+      - name: Create draft release
+        run: |
+          args=(--draft --verify-tag --title "$GITHUB_REF_NAME")
+          notes=".github/release-notes/$GITHUB_REF_NAME.md"
+          if [ -f "$notes" ]; then
+            args+=(--notes-file "$notes")
+          else
+            args+=(--generate-notes)
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/NetJail.exe dist/SHA256SUMS.txt "${args[@]}"

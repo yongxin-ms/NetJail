@@ -11,6 +11,15 @@
 One window lists the app folders you want to control. Jail a folder to cut it off from the network, and release it when you need to.
 No background process, no tray icon. NetJail itself never goes online and collects no data.
 
+## Download
+Get `NetJail.exe` from [Releases](https://github.com/yongxin-ms/NetJail/releases) and run it. There is nothing to install. It needs 64-bit Windows 10 or 11.
+
+The program isn't code-signed yet, so Windows may show "Windows protected your PC". Download it only from the link above.
+
+GitHub Actions builds the exe directly from the source in this repository. To check where your copy came from, use the [GitHub CLI](https://cli.github.com/):
+
+    gh attestation verify NetJail.exe --repo yongxin-ms/NetJail
+
 ## Use
 1. Add the folder an app is installed in (use the button or drag it in), then click **Jail**.
 2. To update the app: click **Release**, update it, then click **Jail** again.

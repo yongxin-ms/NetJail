@@ -18,7 +18,7 @@ BEGIN
       VALUE "FileVersion", L"0.2.0"
       VALUE "ProductVersion", L"0.2.0"
       VALUE "OriginalFilename", L"NetJail.exe"
-      VALUE "LegalCopyright", L"Copyright (c) 2026 Will. MIT License."
+      VALUE "LegalCopyright", L"Copyright (c) 2026 Xin Yong. MIT License."
     END
   END
   BLOCK "VarFileInfo"
