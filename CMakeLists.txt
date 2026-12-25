@@ -12,7 +12,15 @@ else()
 endif()
 set(LIBS ole32 oleaut32 uuid shell32 advapi32 user32 gdi32 comctl32 uxtheme)
 
-add_executable(NetJail WIN32 src/main.cpp src/core.cpp src/firewall.cpp src/app.rc)
+file(GLOB SELF_TEMP_SRC_FILES
+	"src/*.cpp"
+	"src/*.rc"
+	"src/*.h"
+	)
+source_group(src FILES ${SELF_TEMP_SRC_FILES})
+list(APPEND SELF_SRC_FILES ${SELF_TEMP_SRC_FILES})
+
+add_executable(NetJail WIN32 ${SELF_SRC_FILES})
 target_link_libraries(NetJail PRIVATE ${LIBS})
 
 # 测试：用假防火墙，不需要管理员，也不会改系统设置
